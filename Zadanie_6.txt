@@ -1,0 +1,232 @@
+# SPRAWOZDANIE (czytać uważnie wytyczne):
+
+FORMAT -> .pdf
+NAZWA -> BAISM_<NumerCwiczenia>_<NumerIndeksu>_<Imie>_<Nazwisko>
+STRONA TYTUŁOWA:
+1. Nazwa przedmiotu
+2. <Imię nazwisko indeks>
+3. Zadanie <Numer ćwiczenia>
+4. Source code <LINK DO PUBLICZNEGO PROJEKTU GITHUB>
+
+# SOURCE CODE:
+Source code projektu ma być wrzucony na publiczne repozytorium GitHub i na pierwszej stronie sprawozdania podlinkowany.
+
+## Nazwa projektu na GitHub: BAISM-CW-<NumerCwiczenia> (patrz na nazwe zadania, na końcu jest zawsze numer ćwiczenia)
+
+# TREŚĆ ZADANIA
+
+Tym razem spożytkujesz wiedzę nabytą na wykładzie na temat autoryzacji i uwierzytelniania (Authentication & Authorization). Zbudujesz system wykorzystujący framework OAuth 2.0 oraz protokół OpenID Connect (OIDC). System będzie się składał z open-source'owego Keycloak oraz prostego klienta mobilnego.
+
+=== Część backendowa – Keycloak ===
+
+W paczce powinien być plik docker-compose.yml z konfiguracją Keycloak + PostgreSQL + healthcheck.
+
+Jeśli używacie Dockera (rekomenduję – ultra prosta konfiguracja):
+
+docker compose up -d
+
+(port 8080).
+
+Uruchom Keycloak
+
+Wejdź w przeglądarkę: http://localhost:8080 → Administration Console.
+
+Zaloguj się: admin / admin.
+
+Utwórz realm
+
+Lewy górny róg (selector realmów) → Create realm.
+
+Name: lab → Create.
+
+Dodaj użytkownika do logowania
+
+Users → Add user.
+
+Username: student1 → Save.
+
+Uzupełnij również przykładowe imię, nazwisko oraz adres e-mail użytkownika, aby później móc pobrać te dane w aplikacji mobilnej.
+
+Zakładka Credentials → Set password: wpisz Passw0rd!, Temporary = OFF → Save.
+
+Utwórz klienta OIDC dla aplikacji mobilnej
+
+Clients → Create client.
+
+Client type: OpenID Connect.
+
+Client ID: mobile-public → Next.
+
+Client authentication: OFF (klient publiczny).
+
+Standard flow: ON (Authorization Code).
+
+Direct access grants: OFF.
+
+Implicit flow: OFF.
+
+Save.
+
+Zakładka Settings (tego klienta):
+
+Valid redirect URIs:
+
+myapp://oauth2redirect/callback
+
+Valid post logout redirect URIs:
+
+myapp://oauth2redirect/callback
+
+Save.
+
+W konfiguracji klienta znajdź ustawienie PKCE (Proof Key for Code Exchange) i ustaw metodę Code Challenge na S256. W zależności od wersji Keycloak ustawienie może znajdować się w zakładce Settings lub Advanced.
+
+Zastanów się, dlaczego wymuszamy wykorzystanie PKCE oraz dlaczego aplikacja mobilna jest klientem publicznym.
+
+Zakładka Client scopes (u klienta):
+
+Default client scopes: dodaj/upewnij się, że są profile, email (powinny być domyślnie).
+
+Adresy do wykorzystania w aplikacji
+
+Realm settings → Endpoints → OpenID Endpoint Configuration.
+
+Zapoznaj się z zawartością dokumentu OIDC Discovery i zwróć szczególną uwagę na:
+
+issuer
+
+authorization_endpoint
+
+token_endpoint
+
+userinfo_endpoint
+
+end_session_endpoint
+
+jwks_uri
+
+W aplikacji mobilnej wykorzystaj mechanizm OIDC Discovery, dzięki któremu biblioteka samodzielnie pobierze konfigurację dostawcy tożsamości.
+
+Adres OIDC Discovery na komputerze:
+
+http://localhost:8080/realms/lab/.well-known/openid-configuration
+
+Adres OIDC Discovery na emulatorze Android:
+
+http://10.0.2.2:8080/realms/lab/.well-known/openid-configuration
+
+W aplikacji mobilnej ustaw:
+
+clientId = mobile-public
+
+redirectUri = myapp://oauth2redirect/callback
+
+scope = "openid profile email"
+
+Szybki test (ręcznie)
+
+Wejdź w przeglądarce na adres OIDC Discovery – czy Keycloak zwrócił konfigurację w formacie JSON?
+
+Tylko pamiętaj, że na komputerze adres to localhost, a na emulatorze Android to 10.0.2.2.
+
+=== Część mobilna ===
+
+Jeśli prawidłowo skonfigurowałeś Keycloak – dostawcę tożsamości (Identity Provider), stwórz prostą aplikację mobilną, która wykorzysta OAuth 2.0 + OIDC + PKCE.
+
+Samodzielnie utwórz projekt Android w Kotlinie, wykorzystując Jetpack Compose.
+
+Wykorzystaj bibliotekę Lokksmith.
+
+GitHub: https://github.com/svenjacobs/lokksmith
+
+Dokumentacja: https://lokksmith.dev/
+
+Instalacja: https://lokksmith.dev/getting-started/installation/
+
+Przykłady wykorzystania: https://lokksmith.dev/getting-started/usage/
+
+Uważnie przeczytaj dokumentację – jest tam wyjaśnione, jak dodać bibliotekę do projektu, skonfigurować klienta OIDC oraz przeprowadzić proces logowania.
+
+Wykorzystaj wcześniej skonfigurowany realm oraz użytkownika do zalogowania się i uzyskania tokenów. Wykorzystaj Authorization Code Flow + PKCE (S256).
+
+Logowanie powinno odbywać się za pośrednictwem zewnętrznej przeglądarki, a nie formularza logowania stworzonego w aplikacji czy WebView.
+
+Nie implementuj samodzielnie mechanizmów OAuth 2.0 oraz PKCE – wykorzystaj funkcjonalności dostarczane przez bibliotekę Lokksmith.
+
+Dla komunikacji HTTP z lokalnym Keycloak należy odpowiednio skonfigurować zabezpieczenia sieciowe Androida – wykorzystaj mechanizm Network Security Configuration.
+
+Dokumentacja:
+
+https://developer.android.com/privacy-and-security/security-config
+
+Zezwól na komunikację HTTP z adresem 10.0.2.2 wyłącznie na potrzeby środowiska laboratoryjnego, w wariancie debug aplikacji. Pamiętaj również o uprawnieniu INTERNET w AndroidManifest.xml.
+
+Co powinna zawierać aplikacja:
+
+5.1 Przycisk "Zaloguj się", który przekierowuje do dostawcy tożsamości, gdzie użytkownik się loguje. Następnie, wykorzystując bibliotekę, odbierasz Authorization Code i wymieniasz go na tokeny.
+
+5.2 Przycisk "Get user info", który wykorzystuje uzyskany Access Token do pozyskania danych użytkownika z endpointu UserInfo.
+
+Wykonaj zapytanie HTTP z odpowiednim nagłówkiem:
+
+Authorization: Bearer <access_token>
+
+Wykorzystaj dowolnego klienta HTTP.
+
+5.3 Wypisz na ekranie pozyskane dane użytkownika oraz 16 ostatnich znaków każdego z otrzymanych tokenów:
+
+Access Token
+
+ID Token
+
+Refresh Token
+
+Nie ma potrzeby implementowania własnego mechanizmu przechowywania tokenów – wykorzystaj mechanizmy dostarczane przez bibliotekę. To tylko PoC.
+
+Pamiętaj, aby nie wypisywać pełnych tokenów w logach aplikacji, sprawozdaniu czy publicznym repozytorium.
+
+5.4 Przycisk "Refresh token", który wykorzystuje Refresh Token do uzyskania nowego Access Tokena bez konieczności ponownego logowania użytkownika. Wykorzystaj funkcjonalność biblioteki Lokksmith.
+
+5.5 Przycisk "Wyloguj się", który usuwa lokalny stan uwierzytelnienia oraz kończy sesję użytkownika u dostawcy tożsamości (OIDC Logout).
+
+Pamiętaj o odpowiedniej konfiguracji Redirect URI. Zapoznaj się z sekcją "Specify Redirect Scheme" w dokumentacji instalacji Lokksmith.
+
+W konfiguracji Gradle wykorzystaj parametr lokksmithRedirectScheme, ustawiając jego wartość na myapp.
+
+Obsłuż możliwe błędy, np. gdy brakuje Access Tokena przy próbie uzyskania danych, token utracił ważność, użytkownik anulował logowanie lub Keycloak jest niedostępny.
+
+=== Testy i wnioski ===
+
+W ramach zadania wykonaj kilka prostych eksperymentów:
+
+Spróbuj pobrać dane użytkownika przed zalogowaniem.
+
+Zdekoduj lokalnie Access Token oraz ID Token i porównaj ich zawartość.
+
+Zmniejsz czas życia Access Tokena w konfiguracji Keycloak (np. do 30 sekund), poczekaj na jego wygaśnięcie i spróbuj pobrać dane użytkownika.
+
+Wykorzystaj Refresh Token i ponownie spróbuj pobrać dane użytkownika.
+
+Wyloguj się i sprawdź zachowanie aplikacji przy ponownej próbie logowania.
+
+Wyniki eksperymentów opisz w sprawozdaniu.
+
+Do zadania należy przygotować sprawozdanie z przygotowania projektu – uzupełnione screenshotami, opisami i wnioskami: co było robione, dlaczego i najważniejsze – WNIOSKI. Oczywiście dołączamy też kod źródłowy aplikacji.
+
+Przygotowując wnioski, zastanów się w szczególności:
+
+Czym różni się OAuth 2.0 od OpenID Connect?
+
+Dlaczego aplikacja mobilna nie posiada Client Secret?
+
+Przed czym chroni mechanizm PKCE?
+
+Czym różnią się Access Token, ID Token i Refresh Token?
+
+Czy zdekodowanie tokena JWT oznacza zweryfikowanie jego autentyczności?
+
+Czy usunięcie tokenów z aplikacji oznacza zakończenie sesji u dostawcy tożsamości?
+
+Dlaczego komunikacja HTTP jest niebezpieczna?
+
+Celem nie jest oddanie zadania, ale nauczenie się czegoś.
